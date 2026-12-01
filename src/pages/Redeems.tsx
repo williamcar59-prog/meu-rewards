@@ -6,17 +6,12 @@ import { Empty, Field, Modal, StatCard, fmtPoints } from '../components/ui'
 import { IconGift, IconPlus, IconTrash } from '../components/Icons'
 import { currentBalance, redeemSummary } from '../utils/calc'
 import { fmtDate, todayISO } from '../utils/dates'
-
-// Valores de resgate do cartão Xbox (Microsoft Rewards BR, consulta em 03/11/2026)
-const GIFT_CARDS = [
-  { label: 'Cartão R$ 5', reais: 5, points: 1120 },
-  { label: 'Cartão R$ 15', reais: 15, points: 2840 },
-  { label: 'Cartão R$ 30', reais: 30, points: 5680 },
-]
-// Personalizado: a cada 1 real usado são 172,1 pontos
-const CUSTOM_POINTS_PER_REAL = 172.1
-const CUSTOM_MIN_REAIS = 25
-const CUSTOM_MAX_REAIS = 350
+import {
+  CUSTOM_MAX_REAIS,
+  CUSTOM_MIN_REAIS,
+  CUSTOM_POINTS_PER_REAL,
+  GIFT_CARDS,
+} from '../data/rewards'
 
 export function RedeemsPage() {
   const { data, addRedemption, deleteRedemption } = useStore()

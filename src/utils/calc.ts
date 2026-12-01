@@ -330,6 +330,53 @@ export function monthlyNetSeries(
   return out
 }
 
+// ---------------------------------------------------------------- Metas / semana
+
+/**
+ * Ganho líquido MÉDIO por dia corrido nos últimos N dias (padrão 14).
+ * Serve para projetar metas: "na média de X pts/dia, falta Y dias".
+ * Conta do saldo final − saldo inicial do período + resgates, dividido pelos
+ * dias corridos (gaps de check-in não inflam a média).
+ */
+export function avgDailyNet(data: AppData, accountId: string, days = 14): number {
+  const acc = data.accounts.find((a) => a.id === accountId)
+  if (!acc) return 0
+  const today = todayISO()
+  let from = addDays(today, -(days - 1))
+  if (acc.createdAt > from) from = acc.createdAt
+  if (from > today) return 0
+  const span = daysBetween(from, today) + 1
+  const startBal = balanceAt(data, accountId, addDays(from, -1))
+  const endBal = balanceAt(data, accountId, today)
+  const redeemed = redemptionsBetween(data, accountId, from, today).reduce(
+    (s, r) => s + r.points,
+    0,
+  )
+  return (endBal - startBal + redeemed) / span
+}
+
+export interface WeekReport {
+  net: number // ganho líquido da semana (segunda a domingo)
+  daysChecked: number
+  redeemed: number
+  first: string
+  last: string
+}
+
+/** Relatório da semana (segunda a domingo) de uma conta. */
+export function weekReport(data: AppData, accountId: string, first: string): WeekReport {
+  const last = addDays(first, 6)
+  const startBal = balanceAt(data, accountId, addDays(first, -1))
+  const endBal = balanceAt(data, accountId, last)
+  let redeemed = 0
+  let daysChecked = 0
+  for (const r of data.redemptions)
+    if (r.accountId === accountId && r.date >= first && r.date <= last) redeemed += r.points
+  for (const c of data.checkIns)
+    if (c.accountId === accountId && c.date >= first && c.date <= last) daysChecked++
+  return { net: endBal - startBal + redeemed, daysChecked, redeemed, first, last }
+}
+
 // ---------------------------------------------------------------- Gráficos / meta
 
 export interface TimePoint {

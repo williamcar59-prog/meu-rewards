@@ -51,6 +51,8 @@ interface StoreValue {
   connectSyncFile: () => Promise<void>
   disconnectSyncFile: () => Promise<void>
   syncNow: () => Promise<void>
+  /** timestamp (ms) do último arquivo gravado com sucesso — null = nada ainda */
+  syncLastAt: number | null
 }
 
 const StoreCtx = createContext<StoreValue | null>(null)
@@ -60,6 +62,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false)
   const [syncFileName, setSyncFileName] = useState<string | null>(null)
   const [syncError, setSyncError] = useState<string | null>(null)
+  const [syncLastAt, setSyncLastAt] = useState<number | null>(null)
   const syncHandleRef = useRef<FileSystemFileHandle | null>(null)
   const saveTimer = useRef<number | undefined>(undefined)
 
@@ -94,7 +97,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // ----- aplicar tema -----
   useEffect(() => {
-    document.documentElement.dataset.theme = data.settings.theme
+    const theme = data.settings.theme
+    if (theme === 'auto') {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)')
+      const apply = () => {
+        document.documentElement.dataset.theme = mq.matches ? 'dark' : 'light'
+      }
+      apply()
+      mq.addEventListener('change', apply)
+      return () => mq.removeEventListener('change', apply)
+    }
+    document.documentElement.dataset.theme = theme
   }, [data.settings.theme])
 
   // ----- persistência com debounce -----
@@ -110,6 +123,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (handle) {
         try {
           await writeToFile(handle, next)
+          setSyncLastAt(Date.now())
           setSyncError(null)
         } catch (err) {
           setSyncError(err instanceof Error ? err.message : 'Falha ao sincronizar')
@@ -150,6 +164,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         openingPieces: Math.max(0, Math.round(openingPieces)),
         color: ACCOUNT_COLORS[Math.floor(Math.random() * ACCOUNT_COLORS.length)],
         createdAt: todayISO(),
+        goalLabel: null,
+        goalPoints: null,
       }
       update((d) => ({ ...d, accounts: [...d.accounts, account] }))
       return account
@@ -267,6 +283,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setSyncError(null)
       const current = data
       await writeToFile(handle, current)
+      setSyncLastAt(Date.now())
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setSyncError(err instanceof Error ? err.message : 'Falha ao conectar arquivo')
@@ -285,6 +302,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!handle) return
     try {
       await writeToFile(handle, data)
+      setSyncLastAt(Date.now())
       setSyncError(null)
     } catch (err) {
       setSyncError(err instanceof Error ? err.message : 'Falha ao sincronizar')
@@ -309,6 +327,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     connectSyncFile,
     disconnectSyncFile,
     syncNow,
+    syncLastAt,
   }
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>

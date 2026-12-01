@@ -336,6 +336,13 @@ function AppearanceSection({
         >
           🌙 Escuro
         </button>
+        <button
+          className={`btn${data.settings.theme === 'auto' ? ' primary' : ''}`}
+          onClick={() => setSettings({ theme: 'auto' })}
+          title="Segue a preferência do sistema (claro/escuro)"
+        >
+          🖥️ Auto
+        </button>
       </div>
     </div>
   )
@@ -474,8 +481,16 @@ function NotifySection({
 // ---------------------------------------------------------------- Dados / Sync / Backup
 
 function DataSection() {
-  const { data, importData, syncFileName, syncError, connectSyncFile, disconnectSyncFile, syncNow } =
-    useStore()
+  const {
+    data,
+    importData,
+    syncFileName,
+    syncError,
+    syncLastAt,
+    connectSyncFile,
+    disconnectSyncFile,
+    syncNow,
+  } = useStore()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const exportFile = () => {
@@ -538,6 +553,7 @@ function DataSection() {
         {syncFileName && (
           <p className="muted" style={{ marginBottom: 0 }}>
             Conectado a: <strong>{syncFileName}</strong>
+            {syncLastAt !== null && <> · última gravação: {relTime(syncLastAt)}</>}
             {syncError && <span style={{ color: 'var(--danger)' }}> · erro: {syncError}</span>}
           </p>
         )}
@@ -568,4 +584,17 @@ function DataSection() {
       </div>
     </div>
   )
+}
+
+/** Tempo relativo simples ("agora há pouco", "há 5 min", "há 2 h", "ontem"). */
+function relTime(ms: number): string {
+  const diff = Date.now() - ms
+  const min = Math.floor(diff / 60000)
+  if (min < 1) return 'agora há pouco'
+  if (min < 60) return `há ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `há ${h} h`
+  const d = Math.floor(h / 24)
+  if (d === 1) return 'ontem'
+  return `há ${d} dias`
 }

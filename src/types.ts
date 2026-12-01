@@ -12,6 +12,8 @@ export interface Account {
   openingPieces: number // peças de quebra-cabeça já ganhas na conta
   color: string
   createdAt: string // ISO date YYYY-MM-DD
+  goalLabel: string | null // meta de resgate: rótulo (ex.: 'Cartão R$ 5')
+  goalPoints: number | null // meta de resgate em pontos
 }
 
 /** Check-in diário: você registra o saldo do dia (e as peças ganhas). */
@@ -35,7 +37,7 @@ export interface Redemption {
 }
 
 export interface Settings {
-  theme: 'light' | 'dark'
+  theme: 'light' | 'dark' | 'auto' // 'auto' segue a preferência do sistema
   notifyEnabled: boolean
   notifyHour: number // 0-23
 }
@@ -79,6 +81,8 @@ function normalizeAccount(a: Partial<Account>): Account {
     openingPieces: a.openingPieces ?? 0,
     color: a.color ?? ACCOUNT_COLORS[0],
     createdAt: a.createdAt ?? new Date().toISOString().slice(0, 10),
+    goalLabel: a.goalLabel ?? null,
+    goalPoints: a.goalPoints ?? null,
   }
 }
 

@@ -20,8 +20,9 @@ import {
   redemptionsOn,
   streakOf,
   trophyDays,
+  weekReport,
 } from '../utils/calc'
-import { todayISO } from '../utils/dates'
+import { addDays, fmtDateShort, isoToDate, todayISO, weekStart } from '../utils/dates'
 import { PLAN_LABELS } from '../data/rewardsTable'
 
 const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
@@ -69,6 +70,13 @@ export function CalendarPage() {
   const openMap = openDays(data, accId) // dias em aberto → saldo estimado
   const monthTrophies = [...trophyDates].filter((d) => d >= monthFirst && d <= monthLast).length
 
+  // semana atual (segunda a domingo) e comparação com a anterior
+  const weekFirst = weekStart(today)
+  const wk = weekReport(data, accId, weekFirst)
+  const wkPrev = weekReport(data, accId, addDays(weekFirst, -7))
+  const wkDiff = wk.net - wkPrev.net
+  const wkPct = wkPrev.net !== 0 ? Math.round((wkDiff / Math.abs(wkPrev.net)) * 100) : null
+
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1
   const canGoNext = !isCurrentMonth
 
@@ -114,6 +122,7 @@ export function CalendarPage() {
 
       <div className="grid grid-2 section-gap" style={{ alignItems: 'start' }}>
         {/* ---------------- Calendário ---------------- */}
+        <div>
         <div className="card">
           <div className="flex-between">
             <h3 className="mt-0 mb-0" style={{ textTransform: 'capitalize' }}>
@@ -282,9 +291,42 @@ export function CalendarPage() {
           </p>
         </div>
 
+        <YearHeatmap accountId={accId} onPick={(iso) => setCheckDate(iso)} />
+        </div>
+
         {/* ---------------- Relatório mensal ---------------- */}
         <div>
           <div className="card">
+            <div className="flex-between">
+              <h3 className="mt-0 mb-0">Esta semana</h3>
+              <span className="muted" style={{ fontSize: 12, flex: 'none' }}>
+                {fmtDateShort(weekFirst)} – {fmtDateShort(addDays(weekFirst, 6))}
+              </span>
+            </div>
+            <div style={{ textAlign: 'center', margin: '14px 0 4px' }}>
+              <div
+                className="stat-value"
+                style={{
+                  fontSize: 38,
+                  color: wk.net >= 0 ? 'var(--success)' : 'var(--danger)',
+                }}
+              >
+                {wk.net >= 0 ? '+' : ''}
+                {fmtPoints(wk.net)}
+              </div>
+              <div className="muted" style={{ fontSize: 13 }}>
+                pontos na semana · {wk.daysChecked}/7 dias com check-in
+              </div>
+            </div>
+            <p className="muted" style={{ marginBottom: 0, textAlign: 'center' }}>
+              vs semana anterior:{' '}
+              {wkPrev.net === 0
+                ? `${wkDiff >= 0 ? '+' : ''}${fmtPoints(wkDiff)} pts`
+                : `${(wkPct ?? 0) >= 0 ? '+' : ''}${wkPct}%`}
+            </p>
+          </div>
+
+          <div className="card section-gap">
             <div className="flex-between">
               <h3 className="mt-0 mb-0">Relatório do mês</h3>
               <span className="pill">{PLAN_LABELS[account.plan]}</span>
@@ -360,7 +402,7 @@ export function CalendarPage() {
             <StatCard
               label="Sequência"
               value={`${streak.current}`}
-              sub={streak.todayDone ? 'dias 🔥' : 'dias (falta hoje!)'}
+              sub={`dias ${streak.todayDone ? '🔥' : '(falta hoje!)'} · recorde ${streak.best} 🏆`}
             />
           </div>
 
@@ -435,6 +477,160 @@ function RecentCheckIns({ accountId }: { accountId: string }) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Heatmap do ano
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const DIAS_LABEL = ['Seg', 'Qua', 'Sex'] // rótulos exibidos na lateral
+
+/** Visão anual estilo GitHub: cor por ganho do dia, troféu com anel azul. */
+function YearHeatmap({
+  accountId,
+  onPick,
+}: {
+  accountId: string
+  onPick: (iso: string) => void
+}) {
+  const { data } = useStore()
+  const currentYear = new Date().getFullYear()
+  const [year, setYear] = useState(currentYear)
+  const today = todayISO()
+  const trophies = trophyDays(data, accountId)
+
+  // alinha 1º de janeiro à coluna da segunda-feira
+  const jan1 = `${year}-01-01`
+  const dec31 = `${year}-12-31`
+  const pad = (new Date(year, 0, 1).getDay() + 6) % 7
+  const cells: (string | null)[] = Array(pad).fill(null)
+  let cursor = jan1
+  while (cursor <= dec31) {
+    cells.push(cursor)
+    cursor = addDays(cursor, 1)
+  }
+  while (cells.length % 7 !== 0) cells.push(null)
+
+  const weeks: (string | null)[][] = []
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
+
+  // rótulos de mês: coluna da semana em que cai o dia 1
+  const monthCols: { m: number; col: number }[] = []
+  weeks.forEach((week, w) => {
+    const first = week.find((iso) => iso !== null && iso.slice(8) === '01')
+    if (first) monthCols.push({ m: Number(first.slice(5, 7)) - 1, col: w + 1 })
+  })
+
+  const levelOf = (iso: string): number => {
+    if (!checkedInOn(data, accountId, iso)) return -1
+    const g = dailyGain(data, accountId, iso) ?? 0
+    if (g <= 0) return 0
+    if (g < 75) return 1
+    if (g < 150) return 2
+    return 3
+  }
+
+  const titleOf = (iso: string) => {
+    const parts = [iso.split('-').reverse().join('/')]
+    if (!checkedInOn(data, accountId, iso)) {
+      parts.push('sem check-in')
+    } else {
+      const g = dailyGain(data, accountId, iso) ?? 0
+      parts.push(`ganho ${g > 0 ? '+' : ''}${fmtPoints(g)} pts`)
+      const c = data.checkIns.find((x) => x.accountId === accountId && x.date === iso)
+      if (c && (c.pieces ?? 0) > 0) parts.push(`🧩 ${c.pieces}`)
+    }
+    const redeemed = redemptionsOn(data, accountId, iso)
+    if (redeemed > 0) parts.push(`🎁 resgate ${fmtPoints(redeemed)}`)
+    if (trophies.has(iso)) parts.push('🏆 troféu fechado! +1.000')
+    return parts.join(' · ')
+  }
+
+  return (
+    <div className="card section-gap">
+      <div className="flex-between">
+        <h3 className="mt-0 mb-0">Ano {year}</h3>
+        <div className="row" style={{ flex: 'none', gap: 6 }}>
+          <button className="btn small" onClick={() => setYear((y) => y - 1)} aria-label="Ano anterior">
+            <IconChevron size={14} dir="left" />
+          </button>
+          <button
+            className="btn small"
+            onClick={() => setYear((y) => y + 1)}
+            disabled={year >= currentYear}
+            aria-label="Próximo ano"
+          >
+            <IconChevron size={14} dir="right" />
+          </button>
+        </div>
+      </div>
+
+      <div className="heat-scroll">
+        <div className="heat-grid" style={{ gridTemplateColumns: `28px repeat(${weeks.length}, 11px)` }}>
+          {monthCols.map(({ m, col }) => (
+            <div key={m} className="heat-month" style={{ gridColumn: col + 1, gridRow: 1 }}>
+              {MESES[m]}
+            </div>
+          ))}
+          {DIAS_LABEL.map((lbl, i) => (
+            <div key={lbl} className="heat-daylabel" style={{ gridColumn: 1, gridRow: 2 + i * 2 }}>
+              {lbl}
+            </div>
+          ))}
+          {cells.map((iso, i) => {
+            if (!iso) return null
+            const lv = levelOf(iso)
+            const future = iso > today
+            const trof = trophies.has(iso)
+            const weekday = (isoToDate(iso).getDay() + 6) % 7
+            return (
+              <div
+                key={iso}
+                className={[
+                  'heat-cell',
+                  lv >= 0 ? `g${lv}` : '',
+                  trof ? 'trophy' : '',
+                  !future ? 'pick' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{
+                  gridRow: 2 + weekday,
+                  gridColumn: 2 + Math.floor(i / 7),
+                  opacity: future ? 0.35 : 1,
+                }}
+                title={titleOf(iso)}
+                onClick={future ? undefined : () => onPick(iso)}
+              />
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="heat-legend muted">
+        <span className="heat-key">
+          <i className="heat-cell" /> sem check-in
+        </span>
+        <span className="heat-key">
+          <i className="heat-cell g0" /> sem ganho
+        </span>
+        <span className="heat-key">
+          <i className="heat-cell g1" /> pouco
+        </span>
+        <span className="heat-key">
+          <i className="heat-cell g2" /> médio
+        </span>
+        <span className="heat-key">
+          <i className="heat-cell g3" /> muito
+        </span>
+        <span className="heat-key">
+          <i className="heat-cell g3 trophy" /> 🏆 troféu
+        </span>
+      </div>
+      <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>
+        Toque em um dia para abrir o check-in dele.
+      </p>
     </div>
   )
 }

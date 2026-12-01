@@ -22,6 +22,7 @@ import {
   PIECE_REWARD,
   puzzleProgress,
   redeemSummary,
+  streakOf,
 } from '../utils/calc'
 import { fmtPoints, StatCard } from '../components/ui'
 import { CompareAccounts } from '../components/CompareAccounts'
@@ -55,6 +56,7 @@ export function StatsOverviewPage() {
   const redeems = redeemSummary(data, accId)
   const puzzle = puzzleProgress(data, accId)
   const bal = currentBalance(data, accId)
+  const streak = streakOf(data, accId)
 
   const textStyle = 'var(--text-secondary)'
   const tipStyle = {
@@ -104,10 +106,15 @@ export function StatsOverviewPage() {
         <CompareAccounts />
       ) : (
         <>
-      <div className="grid grid-4 section-gap">
+      <div className="grid grid-5 section-gap">
         <StatCard label="Ganho do mês" value={`+${fmtPoints(month.netEarned)}`} sub="líquido" />
         <StatCard label="Saldo" value={fmtPoints(bal)} sub="pontos" />
         <StatCard label="Resgates" value={`${redeems.count}`} sub={`${fmtPoints(redeems.totalPoints)} pts`} />
+        <StatCard
+          label="Sequência"
+          value={`${streak.current}`}
+          sub={`dias · recorde ${streak.best} 🏆`}
+        />
         <StatCard
           label="Peças 🧩"
           value={`${puzzle.filled}`}

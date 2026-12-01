@@ -14,6 +14,7 @@ import { CalendarPage } from './pages/Calendar'
 import { StatsOverviewPage } from './pages/StatsOverview'
 import { RedeemsPage } from './pages/Redeems'
 import { SettingsPage } from './pages/Settings'
+import { UpdateBanner } from './components/UpdateBanner'
 import { checkedInOn } from './utils/calc'
 import { showNotification } from './utils/notify'
 import { todayISO } from './utils/dates'
@@ -54,6 +55,7 @@ function Shell() {
         })}
       </nav>
       <main className="main">
+        <UpdateBanner />
         {!ready ? (
           <p className="muted">Carregando…</p>
         ) : (

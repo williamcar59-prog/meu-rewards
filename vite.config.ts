@@ -25,7 +25,10 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': avisa "nova versão disponível" em vez de trocar sozinho
+      // (autoUpdate deixava o app antigo preso no cache do celular)
+      registerType: 'prompt',
+      injectRegister: false, // o app registra via virtual:pwa-register (UpdateBanner)
       includeAssets: ['icon.svg', 'icon-maskable.svg'],
       manifest: {
         name: 'Meu Rewards',
