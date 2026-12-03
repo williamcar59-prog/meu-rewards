@@ -207,6 +207,12 @@ body {
   gap: 14px;
 }
 
+/* itens de grid precisam poder encolher abaixo do conteúdo (senão o heatmap
+   do calendário empurra a coluna e o layout transborda para a lateral) */
+.grid > * {
+  min-width: 0;
+}
+
 .grid-2 {
   grid-template-columns: repeat(2, 1fr);
 }
